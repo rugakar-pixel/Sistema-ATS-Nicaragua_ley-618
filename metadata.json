@@ -1,0 +1,8 @@
+{
+  "name": "Sistema ATS Nicaragua — Ley 618",
+  "description": "Plataforma multi-industria para la generación, gestión y exportación de Análisis de Tarea Segura (ATS) conforme a la Ley No. 618 y Decreto No. 96-2007 de Nicaragua.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,228 @@
+{
+  "entities": {
+    "PerfilInstitucional": {
+      "title": "PerfilInstitucional",
+      "description": "Configuración institucional, empresa ejecutora, supervisión, sector industrial y firmantes frecuentes para la generación de ATS.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario propietario en Firebase Auth."
+        },
+        "nombrePerfil": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120,
+          "description": "Nombre identificador del perfil institucional."
+        },
+        "institucionCliente": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Institución o cliente contratante (ej. ENACAL, MTI, ENATREL)."
+        },
+        "gerenciaPrograma": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Gerencia, dirección o programa institucional mostrado bajo el título en el encabezado del ATS."
+        },
+        "nombreProyectoDefault": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Nombre predeterminado del proyecto asociado al perfil institucional."
+        },
+        "empresaEjecutora": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 140,
+          "description": "Empresa constructora o ejecutora del proyecto."
+        },
+        "supervision": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Entidad o firma supervisora."
+        },
+        "sectorIndustria": {
+          "type": "string",
+          "enum": [
+            "Agua y Saneamiento",
+            "Construcción Civil",
+            "Eléctrico y Telecomunicaciones",
+            "Industrial y Manufactura",
+            "Agroindustria y Servicios"
+          ],
+          "description": "Sector económico aplicable bajo normativa MITRAB y Ley 618."
+        },
+        "codigoFormato": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60,
+          "description": "Código oficial de control documental del formato ATS."
+        },
+        "normativaAplicable": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 400,
+          "description": "Normas técnicas y legales aplicables al sector."
+        },
+        "logoIzquierdo": {
+          "type": "string",
+          "maxLength": 120000,
+          "description": "Imagen en base64 Data URL del logotipo izquierdo para el encabezado oficial del ATS."
+        },
+        "logoDerecho": {
+          "type": "string",
+          "maxLength": 120000,
+          "description": "Imagen en base64 Data URL del logotipo derecho para el encabezado oficial del ATS."
+        },
+        "firmantesFrecuentes": {
+          "type": "array",
+          "description": "Lista acotada de firmantes frecuentes (máximo 12 registros)."
+        },
+        "esActivo": {
+          "type": "boolean",
+          "description": "Indica si este perfil es el predeterminado para el usuario."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de última actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "nombrePerfil",
+        "institucionCliente",
+        "empresaEjecutora",
+        "supervision",
+        "sectorIndustria",
+        "codigoFormato",
+        "normativaAplicable",
+        "firmantesFrecuentes",
+        "esActivo",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "RegistroATS": {
+      "title": "RegistroATS",
+      "description": "Documento de Análisis de Tarea Segura (ATS) estructurado conforme a la Ley 618 de Nicaragua y almacenado como base de conocimiento.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID del usuario propietario en Firebase Auth."
+        },
+        "perfilId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Identificador del perfil institucional asociado."
+        },
+        "sectorIndustria": {
+          "type": "string",
+          "enum": [
+            "Agua y Saneamiento",
+            "Construcción Civil",
+            "Eléctrico y Telecomunicaciones",
+            "Industrial y Manufactura",
+            "Agroindustria y Servicios"
+          ],
+          "description": "Sector industrial del ATS para indexación RAG."
+        },
+        "tipoActividad": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Título o clasificación de la tarea evaluada."
+        },
+        "estado": {
+          "type": "string",
+          "enum": ["borrador", "aprobado"],
+          "description": "Estado del documento ATS; aprobado bloquea modificaciones posteriores."
+        },
+        "configuracion_institucional": {
+          "type": "object",
+          "description": "Encabezado institucional del ATS, incluyendo gerencia_programa."
+        },
+        "datos_generales": {
+          "type": "object",
+          "description": "Nombre del proyecto, estado Nuevo/Revisado, ubicación, tramos, fechas y condiciones de la jornada."
+        },
+        "firmantes": {
+          "type": "object",
+          "description": "Responsables de elaboración (Equipo de desarrollo) y revisión (Revisado Por)."
+        },
+        "epp_requerido": {
+          "type": "array",
+          "description": "Equipo de protección personal específico filtrado a la tarea."
+        },
+        "controles_especificos_entorno": {
+          "type": "object",
+          "description": "Señalización preventiva, tipos de ademe/controles de ingeniería, limpieza al cierre y equipos en el área."
+        },
+        "matriz_ats": {
+          "type": "array",
+          "description": "Secuencia cronológica de 5 a 8 pasos con peligros y controles."
+        },
+        "resumen_recursos": {
+          "type": "object",
+          "description": "Personal en campo y maquinaria o herramientas."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de creación asignada por el servidor."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Fecha de actualización asignada por el servidor."
+        }
+      },
+      "required": [
+        "ownerId",
+        "perfilId",
+        "sectorIndustria",
+        "tipoActividad",
+        "estado",
+        "configuracion_institucional",
+        "datos_generales",
+        "firmantes",
+        "epp_requerido",
+        "controles_especificos_entorno",
+        "matriz_ats",
+        "resumen_recursos",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/perfiles_institucionales/{perfilId}": {
+      "schema": {
+        "$ref": "#/entities/PerfilInstitucional"
+      },
+      "description": "Colección de perfiles multi-institución y multi-industria configurados por cada usuario."
+    },
+    "/historial_ats/{atsId}": {
+      "schema": {
+        "$ref": "#/entities/RegistroATS"
+      },
+      "description": "Historial de Análisis de Tarea Segura generados, editados y aprobados por cada usuario."
+    }
+  }
+}

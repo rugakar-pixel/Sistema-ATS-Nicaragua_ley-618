@@ -1,0 +1,379 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny all by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Primitive helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isPerfilOwner(perfilId) {
+      return exists(/databases/$(database)/documents/perfiles_institucionales/$(perfilId))
+        && get(/databases/$(database)/documents/perfiles_institucionales/$(perfilId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidSector(sector) {
+      return sector in [
+        'Agua y Saneamiento',
+        'Construcción Civil',
+        'Eléctrico y Telecomunicaciones',
+        'Industrial y Manufactura',
+        'Agroindustria y Servicios'
+      ];
+    }
+
+    function isValidFirmanteItem(item) {
+      return item is map
+        && item.keys().hasAll(['nombre', 'cargo', 'rol'])
+        && item.keys().hasOnly(['nombre', 'cargo', 'rol', 'responsabilidad'])
+        && item.nombre is string && item.nombre.size() >= 1 && item.nombre.size() <= 120
+        && item.cargo is string && item.cargo.size() >= 1 && item.cargo.size() <= 160
+        && item.rol in ['elaborado_por', 'revisado_por']
+        && (!item.keys().hasAny(['responsabilidad']) || (item.responsabilidad is string && item.responsabilidad.size() <= 300));
+    }
+
+    function isValidPerfil(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'nombrePerfil',
+          'institucionCliente',
+          'empresaEjecutora',
+          'supervision',
+          'sectorIndustria',
+          'codigoFormato',
+          'normativaAplicable',
+          'firmantesFrecuentes',
+          'esActivo',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'nombrePerfil',
+          'institucionCliente',
+          'empresaEjecutora',
+          'supervision',
+          'sectorIndustria',
+          'codigoFormato',
+          'normativaAplicable',
+          'firmantesFrecuentes',
+          'esActivo',
+          'gerenciaPrograma',
+          'nombreProyectoDefault',
+          'logoIzquierdo',
+          'logoDerecho',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.nombrePerfil is string && data.nombrePerfil.size() >= 2 && data.nombrePerfil.size() <= 120
+        && data.institucionCliente is string && data.institucionCliente.size() >= 2 && data.institucionCliente.size() <= 140
+        && data.empresaEjecutora is string && data.empresaEjecutora.size() >= 2 && data.empresaEjecutora.size() <= 140
+        && data.supervision is string && data.supervision.size() >= 1 && data.supervision.size() <= 140
+        && data.sectorIndustria is string && data.sectorIndustria.size() <= 80 && isValidSector(data.sectorIndustria)
+        && data.codigoFormato is string && data.codigoFormato.size() >= 2 && data.codigoFormato.size() <= 60
+        && data.normativaAplicable is string && data.normativaAplicable.size() >= 3 && data.normativaAplicable.size() <= 400
+        && (!data.keys().hasAny(['gerenciaPrograma']) || (data.gerenciaPrograma is string && data.gerenciaPrograma.size() <= 300))
+        && (!data.keys().hasAny(['nombreProyectoDefault']) || (data.nombreProyectoDefault is string && data.nombreProyectoDefault.size() <= 300))
+        && (!data.keys().hasAny(['logoIzquierdo']) || (data.logoIzquierdo is string && data.logoIzquierdo.size() <= 120000))
+        && (!data.keys().hasAny(['logoDerecho']) || (data.logoDerecho is string && data.logoDerecho.size() <= 120000))
+        && data.firmantesFrecuentes is list
+        && data.firmantesFrecuentes.size() <= 12
+        && (data.firmantesFrecuentes.size() == 0 || isValidFirmanteItem(data.firmantesFrecuentes[0]))
+        && data.esActivo is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidConfigInstitucional(cfg) {
+      return cfg is map
+        && cfg.keys().hasAll([
+          'institucion_cliente',
+          'empresa_ejecutora',
+          'supervision',
+          'sector_industria',
+          'codigo_formato',
+          'normativa_aplicable'
+        ])
+        && cfg.keys().hasOnly([
+          'institucion_cliente',
+          'empresa_ejecutora',
+          'supervision',
+          'sector_industria',
+          'codigo_formato',
+          'normativa_aplicable',
+          'gerencia_programa'
+        ])
+        && cfg.institucion_cliente is string && cfg.institucion_cliente.size() <= 140
+        && cfg.empresa_ejecutora is string && cfg.empresa_ejecutora.size() <= 140
+        && cfg.supervision is string && cfg.supervision.size() <= 140
+        && cfg.sector_industria is string && cfg.sector_industria.size() <= 80
+        && cfg.codigo_formato is string && cfg.codigo_formato.size() <= 60
+        && cfg.normativa_aplicable is string && cfg.normativa_aplicable.size() <= 400
+        && (!cfg.keys().hasAny(['gerencia_programa']) || (cfg.gerencia_programa is string && cfg.gerencia_programa.size() <= 300));
+    }
+
+    function isValidDatosGenerales(dg) {
+      return dg is map
+        && dg.keys().hasAll([
+          'actividad_principal',
+          'ubicacion_municipio',
+          'tramos_estaciones',
+          'profundidad_altura',
+          'fecha_inicio',
+          'fecha_fin',
+          'horario_jornada'
+        ])
+        && dg.keys().hasOnly([
+          'actividad_principal',
+          'ubicacion_municipio',
+          'tramos_estaciones',
+          'profundidad_altura',
+          'fecha_inicio',
+          'fecha_fin',
+          'horario_jornada',
+          'nombre_proyecto',
+          'es_revision'
+        ])
+        && dg.actividad_principal is string && dg.actividad_principal.size() <= 300
+        && dg.ubicacion_municipio is string && dg.ubicacion_municipio.size() <= 160
+        && dg.tramos_estaciones is string && dg.tramos_estaciones.size() <= 200
+        && dg.profundidad_altura is string && dg.profundidad_altura.size() <= 120
+        && dg.fecha_inicio is string && dg.fecha_inicio.size() <= 40
+        && dg.fecha_fin is string && dg.fecha_fin.size() <= 40
+        && dg.horario_jornada is string && dg.horario_jornada.size() <= 80
+        && (!dg.keys().hasAny(['nombre_proyecto']) || (dg.nombre_proyecto is string && dg.nombre_proyecto.size() <= 300))
+        && (!dg.keys().hasAny(['es_revision']) || dg.es_revision is bool);
+    }
+
+    function isValidFirmantePair(pair) {
+      return pair is map
+        && pair.keys().hasAll(['nombre', 'cargo'])
+        && pair.keys().hasOnly(['nombre', 'cargo', 'responsabilidad'])
+        && pair.nombre is string && pair.nombre.size() <= 120
+        && pair.cargo is string && pair.cargo.size() <= 160
+        && (!pair.keys().hasAny(['responsabilidad']) || (pair.responsabilidad is string && pair.responsabilidad.size() <= 300));
+    }
+
+    function isValidFirmantes(f) {
+      return f is map
+        && f.keys().hasAll(['elaborado_por', 'revisado_por'])
+        && f.keys().hasOnly(['elaborado_por', 'revisado_por', 'equipo_desarrollo', 'revisado_por_lista'])
+        && isValidFirmantePair(f.elaborado_por)
+        && isValidFirmantePair(f.revisado_por)
+        && (!f.keys().hasAny(['equipo_desarrollo']) || (
+          f.equipo_desarrollo is list
+          && f.equipo_desarrollo.size() <= 10
+          && (f.equipo_desarrollo.size() == 0 || isValidFirmantePair(f.equipo_desarrollo[0]))
+        ))
+        && (!f.keys().hasAny(['revisado_por_lista']) || (
+          f.revisado_por_lista is list
+          && f.revisado_por_lista.size() <= 10
+          && (f.revisado_por_lista.size() == 0 || isValidFirmantePair(f.revisado_por_lista[0]))
+        ));
+    }
+
+    function isValidControlesEntorno(c) {
+      return c is map
+        && c.keys().hasAll([
+          'senalizacion_preventiva',
+          'controles_ingenieria_adicionales',
+          'plan_limpieza_y_cierre',
+          'equipos_y_recursos_area'
+        ])
+        && c.keys().hasOnly([
+          'senalizacion_preventiva',
+          'controles_ingenieria_adicionales',
+          'plan_limpieza_y_cierre',
+          'equipos_y_recursos_area'
+        ])
+        && c.senalizacion_preventiva is list && c.senalizacion_preventiva.size() <= 20
+        && (c.senalizacion_preventiva.size() == 0 || (c.senalizacion_preventiva[0] is string && c.senalizacion_preventiva[0].size() <= 300))
+        && c.controles_ingenieria_adicionales is list && c.controles_ingenieria_adicionales.size() <= 20
+        && (c.controles_ingenieria_adicionales.size() == 0 || (c.controles_ingenieria_adicionales[0] is string && c.controles_ingenieria_adicionales[0].size() <= 300))
+        && c.plan_limpieza_y_cierre is list && c.plan_limpieza_y_cierre.size() <= 20
+        && (c.plan_limpieza_y_cierre.size() == 0 || (c.plan_limpieza_y_cierre[0] is string && c.plan_limpieza_y_cierre[0].size() <= 300))
+        && c.equipos_y_recursos_area is list && c.equipos_y_recursos_area.size() <= 20
+        && (c.equipos_y_recursos_area.size() == 0 || (c.equipos_y_recursos_area[0] is string && c.equipos_y_recursos_area[0].size() <= 300));
+    }
+
+    function isValidMatrizRow(row) {
+      return row is map
+        && row.keys().hasAll(['paso_numero', 'paso_tarea', 'peligro_potencial', 'acciones_criticas'])
+        && row.keys().hasOnly(['paso_numero', 'paso_tarea', 'peligro_potencial', 'acciones_criticas'])
+        && row.paso_numero is int && row.paso_numero >= 1 && row.paso_numero <= 25
+        && row.paso_tarea is string && row.paso_tarea.size() >= 2 && row.paso_tarea.size() <= 300
+        && row.peligro_potencial is string && row.peligro_potencial.size() >= 2 && row.peligro_potencial.size() <= 600
+        && row.acciones_criticas is string && row.acciones_criticas.size() >= 2 && row.acciones_criticas.size() <= 1500;
+    }
+
+    function isValidResumenRecursos(r) {
+      return r is map
+        && r.keys().hasAll(['personal_campo', 'equipos_herramientas'])
+        && r.keys().hasOnly(['personal_campo', 'equipos_herramientas'])
+        && r.personal_campo is list && r.personal_campo.size() <= 25
+        && (r.personal_campo.size() == 0 || (r.personal_campo[0] is string && r.personal_campo[0].size() <= 200))
+        && r.equipos_herramientas is list && r.equipos_herramientas.size() <= 25
+        && (r.equipos_herramientas.size() == 0 || (r.equipos_herramientas[0] is string && r.equipos_herramientas[0].size() <= 200));
+    }
+
+    function isValidATS(data) {
+      return data.keys().hasAll([
+          'ownerId',
+          'perfilId',
+          'sectorIndustria',
+          'tipoActividad',
+          'estado',
+          'configuracion_institucional',
+          'datos_generales',
+          'firmantes',
+          'epp_requerido',
+          'controles_especificos_entorno',
+          'matriz_ats',
+          'resumen_recursos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'perfilId',
+          'sectorIndustria',
+          'tipoActividad',
+          'estado',
+          'configuracion_institucional',
+          'datos_generales',
+          'firmantes',
+          'epp_requerido',
+          'controles_especificos_entorno',
+          'matriz_ats',
+          'resumen_recursos',
+          'createdAt',
+          'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidId(data.perfilId)
+        && data.sectorIndustria is string && data.sectorIndustria.size() <= 80 && isValidSector(data.sectorIndustria)
+        && data.tipoActividad is string && data.tipoActividad.size() >= 3 && data.tipoActividad.size() <= 160
+        && data.estado in ['borrador', 'aprobado']
+        && isValidConfigInstitucional(data.configuracion_institucional)
+        && isValidDatosGenerales(data.datos_generales)
+        && isValidFirmantes(data.firmantes)
+        && data.epp_requerido is list && data.epp_requerido.size() <= 20
+        && (data.epp_requerido.size() == 0 || (data.epp_requerido[0] is string && data.epp_requerido[0].size() <= 160))
+        && isValidControlesEntorno(data.controles_especificos_entorno)
+        && data.matriz_ats is list && data.matriz_ats.size() >= 1 && data.matriz_ats.size() <= 15
+        && isValidMatrizRow(data.matriz_ats[0])
+        && isValidResumenRecursos(data.resumen_recursos)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Colección 1: perfiles_institucionales
+    match /perfiles_institucionales/{perfilId} {
+      allow get: if isVerifiedUser() && isValidId(perfilId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(perfilId)
+        && isValidPerfil(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(perfilId)
+        && existing().ownerId == request.auth.uid
+        && isValidPerfil(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['esActivo', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'nombrePerfil',
+            'institucionCliente',
+            'empresaEjecutora',
+            'supervision',
+            'sectorIndustria',
+            'codigoFormato',
+            'normativaAplicable',
+            'firmantesFrecuentes',
+            'esActivo',
+            'gerenciaPrograma',
+            'nombreProyectoDefault',
+            'logoIzquierdo',
+            'logoDerecho',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(perfilId)
+        && existing().ownerId == request.auth.uid;
+    }
+
+    // Colección 2: historial_ats
+    match /historial_ats/{atsId} {
+      allow get: if isVerifiedUser() && isValidId(atsId) && existing().ownerId == request.auth.uid;
+      allow list: if isVerifiedUser() && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser()
+        && isValidId(atsId)
+        && isValidATS(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isPerfilOwner(incoming().perfilId);
+
+      allow update: if isVerifiedUser()
+        && isValidId(atsId)
+        && existing().ownerId == request.auth.uid
+        && existing().estado != 'aprobado'
+        && isValidATS(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().perfilId == existing().perfilId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (incoming().estado == 'aprobado' && incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'updatedAt']))
+          || incoming().diff(existing()).affectedKeys().hasOnly([
+            'sectorIndustria',
+            'tipoActividad',
+            'estado',
+            'configuracion_institucional',
+            'datos_generales',
+            'firmantes',
+            'epp_requerido',
+            'controles_especificos_entorno',
+            'matriz_ats',
+            'resumen_recursos',
+            'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser()
+        && isValidId(atsId)
+        && existing().ownerId == request.auth.uid;
+    }
+  }
+}
